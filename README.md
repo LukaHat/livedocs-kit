@@ -27,11 +27,13 @@ livedocs-kit plan --base HEAD~1
 
 ## Experimental ACP patch generation
 
-On Linux with Bubblewrap at `/usr/bin/bwrap` and user namespaces enabled, pass a trusted, self-contained Node.js ACP script:
+With Docker running in Linux container mode on macOS, Windows, or Linux, pass a trusted, self-contained Node.js ACP script up to 20 KB. The script can import Node built-ins:
 
 ```sh
 livedocs-kit run --base HEAD~1 --agent-script /path/to/agent.mjs > /tmp/docs.patch
 ```
+
+Docker downloads the `node:22-bookworm-slim` image on the first run if it is missing. The agent runs with a read-only container filesystem and a private temporary directory. Node permissions disable direct filesystem access and child processes. The working checkout is never mounted.
 
 The runner exposes committed text through ACP file reads and stages writes to existing Markdown candidates in memory. It disables networking, supplies no provider credentials, and emits a bounded patch on stdout. An empty result means no patch was generated. Structural checks for links and code fences are planned.
 

@@ -40,7 +40,7 @@ test("the CLI scopes a code change and skips a documentation-only range", (t) =>
   assert.equal(result.status, "ready");
   assert.deepEqual(result.candidates, [{ path: "README.md", sources: ["src/cli flags.txt"] }]);
   assert.equal(git("status", "--porcelain"), before);
-  if (process.platform === "linux" && process.env.LIVEDOCS_TEST_SANDBOX === "1") {
+  if (process.env.LIVEDOCS_TEST_SANDBOX === "1") {
     const script = fileURLToPath(new URL("../examples/fake-agent.mjs", import.meta.url));
     const patch = invoke("run", "--base", "HEAD~1", "--agent-script", script);
     assert.match(patch, /\+Use `--silent`/);

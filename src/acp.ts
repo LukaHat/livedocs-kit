@@ -1,6 +1,7 @@
 import { client, ndJsonStream, PROTOCOL_VERSION } from "@agentclientprotocol/sdk";
-import { spawn } from "node:child_process";
-import { lstatSync, realpathSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { Readable, Writable } from "node:stream";
 
 const sessionRoot = "/workspace";
@@ -11,21 +12,36 @@ export async function collectEdits(
   read: (path: string) => string,
   candidates: ReadonlySet<string>,
 ): Promise<Map<string, string>> {
-  if (process.platform !== "linux") throw new Error("run requires Linux and Bubblewrap.");
   const script = realpathSync(agentScript);
   if (!lstatSync(script).isFile()) throw new Error("--agent-script must point to a regular file.");
 
-  const agent = spawn("/usr/bin/bwrap", [
-    "--unshare-all", "--die-with-parent", "--new-session", "--cap-drop", "ALL",
-    "--ro-bind", "/usr", "/usr",
-    "--ro-bind-try", "/lib", "/lib",
-    "--ro-bind-try", "/lib64", "/lib64",
-    "--dev", "/dev", "--tmpfs", "/tmp",
-    "--dir", sessionRoot, "--chdir", sessionRoot,
-    "--ro-bind", process.execPath, "/agent/node",
-    "--ro-bind", script, "/agent/agent.mjs",
-    "--", "/agent/node", "/agent/agent.mjs",
-  ], { env: { HOME: "/tmp", PATH: "/usr/bin", LANG: "C.UTF-8" } });
+  const container = "livedocs-" + randomUUID();
+  if (lstatSync(script).size > 20_000) throw new Error("ACP script exceeds the 20 KB limit.");
+  const source = readFileSync(script).toString("base64");
+
+  const cleanup = () => spawn("docker", ["rm", "-f", container], { stdio: "ignore" })
+    .on("error", () => {});
+
+  try {
+    execFileSync("docker", [
+      "create", "--name", container, "--interactive", "--network", "none",
+      "--read-only", "--cap-drop", "ALL",
+      "--pids-limit", "64", "--memory", "256m", "--user", "1000:1000",
+      "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m", "--env", "HOME=/tmp",
+      "--workdir", sessionRoot, "--env", "LIVEDOCS_AGENT_SOURCE",
+      "--entrypoint", "/usr/local/bin/node", "node:22-bookworm-slim", "--permission", "--input-type=module", "--eval",
+      "const source = process.env.LIVEDOCS_AGENT_SOURCE; delete process.env.LIVEDOCS_AGENT_SOURCE; await import('data:text/javascript;base64,' + source);",
+    ], {
+      stdio: "pipe", timeout: 120_000,
+      env: { ...process.env, LIVEDOCS_AGENT_SOURCE: source },
+    });
+  } catch (error) {
+    cleanup();
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error("Cannot prepare the ACP container. Run Docker with Linux containers enabled. " + detail);
+  }
+
+  const agent = spawn("docker", ["start", "--attach", "--interactive", container]);
 
   let stderr = "";
   agent.stderr.setEncoding("utf8").on("data", (chunk: string) => {
@@ -109,5 +125,6 @@ export async function collectEdits(
     clearTimeout(timeout);
     connection.close();
     agent.kill("SIGKILL");
+    cleanup();
   }
 }
