@@ -35,6 +35,6 @@ livedocs-kit run --base HEAD~1 --agent-script /path/to/agent.mjs > /tmp/docs.pat
 
 Docker downloads the `node:22-bookworm-slim` image on the first run if it is missing. The agent runs with a read-only container filesystem and a private temporary directory. Node permissions disable direct filesystem access and child processes. The working checkout is never mounted.
 
-The runner exposes committed text through ACP file reads and stages writes to existing Markdown candidates in memory. It disables networking, supplies no provider credentials, and emits a bounded patch on stdout. An empty result means no patch was generated. Structural checks for links and code fences are planned.
+The runner exposes committed text through ACP file reads and stages writes to existing Markdown candidates in memory. It disables networking, supplies no provider credentials, and emits a bounded patch on stdout. An empty result means no patch was generated. Before emitting a patch, the CLI rejects new broken relative links, GitHub-style Markdown heading links, and invalid JSON or YAML fences in edited files. Link targets resolve against the proposed docs and the selected commit. External URLs, HTML anchors, and inbound links from untouched files are outside this check.
 
 The development fixture in [examples/fake-agent.mjs](examples/fake-agent.mjs) replaces `--quiet` with `--silent` in candidate README content. Run the sandbox integration test with `LIVEDOCS_TEST_SANDBOX=1 npm test`.

@@ -55,6 +55,17 @@ test("the CLI scopes a code change and skips a documentation-only range", (t) =>
     assert.equal(denied.stdout, "");
     assert.match(denied.stderr, /outside the documentation candidates/);
     rmSync(deniedScript);
+    const brokenScript = join(root, "broken.mjs");
+    writeFileSync(brokenScript, readFileSync(script, "utf8").replace(
+      '"--silent")', '"--silent") + "\\n[Broken](missing.md)\\n"',
+    ));
+    const broken = spawnSync(process.execPath, [cli, "run", "--base", "HEAD~1", "--agent-script", brokenScript], {
+      cwd: root, encoding: "utf8",
+    });
+    assert.equal(broken.status, 1);
+    assert.equal(broken.stdout, "");
+    assert.match(broken.stderr, /README.md:3: Missing link target/);
+    rmSync(brokenScript);
   }
   assert.equal(plan("--base", "HEAD").status, "no-changes");
 
