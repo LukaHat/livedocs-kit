@@ -38,3 +38,11 @@ Docker downloads the `node:22-bookworm-slim` image on the first run if it is mis
 The runner exposes committed text through ACP file reads and stages writes to existing Markdown candidates in memory. It disables networking, supplies no provider credentials, and emits a bounded patch on stdout. An empty result means no patch was generated. Before emitting a patch, the CLI rejects new broken relative links, GitHub-style Markdown heading links, and invalid JSON or YAML fences in edited files. Link targets resolve against the proposed docs and the selected commit. External URLs, HTML anchors, and inbound links from untouched files are outside this check.
 
 The development fixture in [examples/fake-agent.mjs](examples/fake-agent.mjs) replaces `--quiet` with `--silent` in candidate README content. Run the sandbox integration test with `LIVEDOCS_TEST_SANDBOX=1 npm test`.
+
+## Check committed documentation changes
+
+```sh
+livedocs-kit check --base HEAD~1
+```
+
+`check` validates changed Markdown files that match the configured documentation globs, including newly added files. It compares links, heading anchors, and JSON or YAML fences against the base commit and exits with status 1 for newly introduced issues. Use `--head` to check a different target commit. This command runs with Node.js and Git alone and reads both trees from Git.

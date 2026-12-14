@@ -27,7 +27,7 @@ export function changedPaths(root: string, base: string, head: string): string[]
 }
 
 export function commitText(root: string, commit: string, path: string, writable = false): string {
-  const entry = git(root, ["ls-tree", "-z", "--full-tree", commit, "--", path]);
+  const entry = git(root, ["--literal-pathspecs", "ls-tree", "-z", "--full-tree", commit, "--", path]);
   const match = /^(100644|100755) blob ([a-f0-9]+)\t([^\0]+)\0$/.exec(entry);
   if (!match || match[3] !== path || (writable && match[1] !== "100644")) {
     throw new Error(`Expected a regular tracked file at ${JSON.stringify(path)}.`);
