@@ -2,7 +2,7 @@
 
 Turn code changes into documentation PRs.
 
-LiveDocs Kit is under development. The CLI currently maps committed code changes to candidate documentation. Patch generation and GitHub publishing are upcoming.
+LiveDocs Kit is under development. The CLI currently maps committed code changes to candidate documentation. The experimental run command can generate a patch with an offline ACP agent. Live provider integration and GitHub publishing are upcoming.
 
 ## Local development
 
@@ -24,3 +24,17 @@ livedocs-kit plan --base HEAD~1
 `init` creates `livedocs.config.json` in the repository root. Edit its `documentation` globs to identify docs-only changes and its `mappings` to connect changed source paths to individual doc files. The starter rules map `src/**` to `README.md`.
 
 `plan` compares the two committed trees. It defaults to `HEAD` for the target, and accepts a different target through `--head`. The JSON report includes the resolved commits, changed paths, candidate docs with their source paths, and any unmapped source paths. A ready plan can include unmapped paths alongside mapped candidates.
+
+## Experimental ACP patch generation
+
+With Docker running in Linux container mode on macOS, Windows, or Linux, pass a trusted, self-contained Node.js ACP script up to 20 KB. The script can import Node built-ins:
+
+```sh
+livedocs-kit run --base HEAD~1 --agent-script /path/to/agent.mjs > /tmp/docs.patch
+```
+
+Docker downloads the `node:22-bookworm-slim` image on the first run if it is missing. The agent runs with a read-only container filesystem and a private temporary directory. Node permissions disable direct filesystem access and child processes. The working checkout is never mounted.
+
+The runner exposes committed text through ACP file reads and stages writes to existing Markdown candidates in memory. It disables networking, supplies no provider credentials, and emits a bounded patch on stdout. An empty result means no patch was generated. Structural checks for links and code fences are planned.
+
+The development fixture in [examples/fake-agent.mjs](examples/fake-agent.mjs) replaces `--quiet` with `--silent` in candidate README content. Run the sandbox integration test with `LIVEDOCS_TEST_SANDBOX=1 npm test`.

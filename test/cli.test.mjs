@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,6 +40,22 @@ test("the CLI scopes a code change and skips a documentation-only range", (t) =>
   assert.equal(result.status, "ready");
   assert.deepEqual(result.candidates, [{ path: "README.md", sources: ["src/cli flags.txt"] }]);
   assert.equal(git("status", "--porcelain"), before);
+  if (process.env.LIVEDOCS_TEST_SANDBOX === "1") {
+    const script = fileURLToPath(new URL("../examples/fake-agent.mjs", import.meta.url));
+    const patch = invoke("run", "--base", "HEAD~1", "--agent-script", script);
+    assert.match(patch, /\+Use `--silent`/);
+    execFileSync("git", ["apply", "--check", "-"], { cwd: root, input: patch });
+    assert.equal(git("status", "--porcelain"), before);
+    const deniedScript = join(root, "denied.mjs");
+    writeFileSync(deniedScript, readFileSync(script, "utf8").replace(
+      `path: "/workspace/README.md", content:`, `path: "/workspace/src/cli flags.txt", content:`,
+    ));
+    const denied = spawnSync(process.execPath, [cli, "run", "--base", "HEAD~1", "--agent-script", deniedScript], { cwd: root, encoding: "utf8" });
+    assert.equal(denied.status, 1);
+    assert.equal(denied.stdout, "");
+    assert.match(denied.stderr, /outside the documentation candidates/);
+    rmSync(deniedScript);
+  }
   assert.equal(plan("--base", "HEAD").status, "no-changes");
 
   writeFileSync(join(root, "README.md"), "Use `--silent`.\n");
