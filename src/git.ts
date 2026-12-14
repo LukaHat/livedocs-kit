@@ -47,3 +47,11 @@ export function changeContext(root: string, base: string, head: string): string 
   if (Buffer.byteLength(diff) > 160_000) throw new Error("Source diff exceeds the prompt budget.");
   return diff;
 }
+
+export function commitPaths(root: string, commit: string): Set<string> {
+  const paths = new Set<string>();
+  for (const entry of git(root, ["ls-tree", "-r", "-t", "-z", "--full-tree", commit]).split("\0")) {
+    if (entry) paths.add(entry.slice(entry.indexOf("\t") + 1));
+  }
+  return paths;
+}

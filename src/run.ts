@@ -1,7 +1,8 @@
 import { createTwoFilesPatch } from "diff";
 import { collectEdits } from "./acp.js";
-import { changeContext, commitText } from "./git.js";
+import { changeContext, commitPaths, commitText } from "./git.js";
 import type { planChanges } from "./plan.js";
+import { validateMarkdown } from "./validation.js";
 
 const maxFiles = 12;
 const maxChangedLines = 300;
@@ -53,5 +54,6 @@ export async function generatePatch(
   if (changedLines > maxChangedLines || Buffer.byteLength(patch) > maxPatchBytes) {
     throw new Error("Documentation change exceeds the diff budget.");
   }
+  if (patch) validateMarkdown(originals, edits, commitPaths(root, plan.head), (path) => commitText(root, plan.head, path));
   return patch;
 }
