@@ -25,3 +25,25 @@ export function changedPaths(root: string, base: string, head: string): string[]
   return git(root, ["diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", base, head, "--"])
     .split("\0").filter(Boolean);
 }
+
+export function commitText(root: string, commit: string, path: string, writable = false): string {
+  const entry = git(root, ["ls-tree", "-z", "--full-tree", commit, "--", path]);
+  const match = /^(100644|100755) blob ([a-f0-9]+)\t([^\0]+)\0$/.exec(entry);
+  if (!match || match[3] !== path || (writable && match[1] !== "100644")) {
+    throw new Error(`Expected a regular tracked file at ${JSON.stringify(path)}.`);
+  }
+
+  const size = Number(git(root, ["cat-file", "-s", match[2]]));
+  if (size > 128_000) throw new Error(`File exceeds the text limit: ${JSON.stringify(path)}.`);
+  const content = git(root, ["cat-file", "blob", match[2]]);
+  if (/[\0\uFFFD]/.test(content)) throw new Error(`Expected UTF-8 text at ${JSON.stringify(path)}.`);
+  return content;
+}
+
+export function changeContext(root: string, base: string, head: string): string {
+  const diff = git(root, [
+    "diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", base, head, "--",
+  ]);
+  if (Buffer.byteLength(diff) > 160_000) throw new Error("Source diff exceeds the prompt budget.");
+  return diff;
+}
