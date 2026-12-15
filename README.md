@@ -2,7 +2,7 @@
 
 Turn code changes into documentation PRs.
 
-LiveDocs Kit is under development. The CLI currently maps committed code changes to candidate documentation. The experimental run command can generate a patch with an offline ACP agent. Live provider integration and GitHub publishing are upcoming.
+LiveDocs Kit is under development. The CLI currently maps committed code changes to candidate documentation. The experimental run command can generate a patch with an offline ACP agent. An experimental Codex adapter runs in a separate container. GitHub publishing is upcoming.
 
 ## Local development
 
@@ -46,3 +46,19 @@ livedocs-kit check --base HEAD~1
 ```
 
 `check` validates changed Markdown files that match the configured documentation globs, including newly added files. It compares links, heading anchors, and JSON or YAML fences against the base commit and exits with status 1 for newly introduced issues. Use `--head` to check a different target commit. This command runs with Node.js and Git alone and reads both trees from Git.
+
+## Experimental Codex adapter
+
+Build the pinned adapter image from this checkout:
+
+```sh
+docker build -t livedocs-codex:2.15.0 -f agents/codex.Dockerfile agents
+```
+
+Set `CODEX_API_KEY` or `OPENAI_API_KEY` in your environment, then run in the target repository:
+
+```sh
+livedocs-kit run --base HEAD~1 --codex-image livedocs-codex:2.15.0 > docs.patch
+```
+
+The Codex container uses networking and receives the selected API key. It sends the source diff and candidate documents to the model provider. Use an image you built or trust and a key intended for this workload. The container has no checkout mount, and LiveDocs Kit validates the returned document replacements before emitting a patch. The offline `--agent-script` path remains available.

@@ -11,7 +11,7 @@
     "node": ">=22.20.0"
   },
   "files": [
-    "dist"
+    "dist", "agents/codex.Dockerfile"
   ],
   "scripts": {
     "build": "tsc",
