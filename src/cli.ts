@@ -12,7 +12,7 @@ Usage:
   livedocs-kit init
   livedocs-kit plan --base <revision> [--head <revision>]
   livedocs-kit check --base <revision> [--head <revision>]
-  livedocs-kit run --base <revision> --agent-script <file> [--head <revision>]
+  livedocs-kit run --base <revision> (--agent-script <file> | --codex-image <image>) [--head <revision>]
 
 plan prints a JSON report. The head defaults to HEAD.`;
 
@@ -35,7 +35,10 @@ async function main(args: string[]): Promise<void> {
       options: {
         base: { type: "string" },
         head: { type: "string", default: "HEAD" },
-        ...(command === "run" ? { "agent-script": { type: "string" as const } } : {}),
+        ...(command === "run" ? {
+          "agent-script": { type: "string" as const },
+          "codex-image": { type: "string" as const },
+        } : {}),
       },
     });
     if (!values.base) throw new Error(`${command} requires --base <revision>.`);
@@ -49,8 +52,12 @@ async function main(args: string[]): Promise<void> {
     const plan = planChanges(root, config, values.base, values.head);
     if (command === "run") {
       const script = values["agent-script"];
-      if (typeof script !== "string" || !script) throw new Error("run requires --agent-script <file>.");
-      process.stdout.write(await generatePatch(root, plan, script));
+      const image = values["codex-image"];
+      if (Boolean(script) === Boolean(image)) {
+        throw new Error("run requires exactly one of --agent-script or --codex-image.");
+      }
+      const agent = typeof image === "string" ? { codexImage: image } : { script: String(script) };
+      process.stdout.write(await generatePatch(root, plan, agent));
       return;
     }
     console.log(JSON.stringify(plan, null, 2));
