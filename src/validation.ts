@@ -86,6 +86,7 @@ export function validateMarkdown(
   edits: ReadonlyMap<string, string>,
   paths: ReadonlySet<string>,
   read: (path: string) => string,
+  baseline: { paths: ReadonlySet<string>; read: (path: string) => string } = { paths, read },
 ): void {
   const errors: string[] = [];
   const before = new Map<string, Root>();
@@ -93,7 +94,7 @@ export function validateMarkdown(
   function load(tree: Map<string, Root>, path: string): Root {
     const existing = tree.get(path);
     if (existing) return existing;
-    const text = (tree === after ? edits.get(path) : undefined) ?? originals.get(path) ?? read(path);
+    const text = (tree === after ? edits.get(path) : undefined) ?? originals.get(path) ?? (tree === before ? baseline.read(path) : read(path));
     const parsed = fromMarkdown(text);
     tree.set(path, parsed);
     return parsed;
@@ -102,7 +103,7 @@ export function validateMarkdown(
   for (const [path, content] of edits) {
     if (content === originals.get(path)) continue;
     const oldIssues = new Map<string, number>();
-    for (const issue of issues(path, load(before, path), paths, (target) => markdownAnchors(load(before, target)))) {
+    for (const issue of issues(path, load(before, path), baseline.paths, (target) => markdownAnchors(load(before, target)))) {
       oldIssues.set(issue.key, (oldIssues.get(issue.key) ?? 0) + 1);
     }
     for (const issue of issues(path, load(after, path), paths, (target) => markdownAnchors(load(after, target)))) {

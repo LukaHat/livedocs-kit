@@ -73,4 +73,22 @@ test("the CLI scopes a code change and skips a documentation-only range", (t) =>
   commit("Update README");
   assert.equal(plan("--base", "HEAD~1").status, "docs-only");
   assert.equal(plan("--base", "HEAD~2").status, "ready");
+  assert.match(invoke("check", "--base", "HEAD~1"), /Checked 1 Markdown file/);
+  assert.match(invoke("check", "--base", "HEAD"), /No changed Markdown/);
+
+  writeFileSync(join(root, "usage.md"), "# Quick start\n");
+  writeFileSync(join(root, "README.md"), "[Guide](usage.md#quick-start)\n");
+  commit("Add usage guide and link");
+  assert.match(invoke("check", "--base", "HEAD~1"), /Checked 2 Markdown files/);
+  rmSync(join(root, "usage.md"));
+  writeFileSync(join(root, "README.md"), "# CLI\n\n[Guide](usage.md#quick-start)\n");
+  git("add", "-u");
+  commit("Remove guide while updating README");
+  const check = spawnSync(process.execPath, [cli, "check", "--base", "HEAD~1"], {
+    cwd: root, encoding: "utf8",
+  });
+  assert.equal(check.status, 1);
+  assert.match(check.stderr, /README.md:3: Missing link target/);
+  assert.equal(git("status", "--porcelain"), "");
+
 });
